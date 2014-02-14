@@ -6,7 +6,7 @@
 
 Name:           python-requests
 Version:        1.1.0
-Release:        6%{?dist}
+Release:        8%{?dist}
 Summary:        HTTP library, written in Python, for human beings
 
 License:        ASL 2.0
@@ -23,6 +23,7 @@ Patch1:         python-requests-system-chardet-not-charade.patch
 Patch2:         python-requests-system-urllib3.patch
 # Removed bundled packages.
 Patch3:         python-requests-remove-bundled-packages.patch
+Patch4:         python-requests-remove-authentication-header-on-redirect.patch
 
 BuildArch:      noarch
 BuildRequires:  python2-devel
@@ -67,6 +68,7 @@ designed to make HTTP requests easy for developers.
 %patch1 -p1
 %patch2 -p1
 %patch3 -p1
+%patch4 -p1
 
 # Unbundle the certificate bundle from mozilla.
 rm -rf requests/cacert.pem
@@ -120,6 +122,12 @@ popd
 %endif
 
 %changelog
+* Mon Jan 27 2014 Endi S. Dewata <edewata@redhat.com> - 1.1.0-8
+- Removed authentication header on redirect.
+
+* Fri Dec 27 2013 Daniel Mach <dmach@redhat.com> - 1.1.0-7
+- Mass rebuild 2013-12-27
+
 * Fri Oct  4 2013 Endi S. Dewata <edewata@redhat.com> - 1.1.0-6
 - Removed bundled packages.
 
