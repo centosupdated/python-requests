@@ -1,3 +1,6 @@
+# Tests need an internet connection, so they are disabled by default
+%bcond_with online_tests
+
 %if 0%{?fedora}
 %global _with_python3 1
 %else
@@ -6,7 +9,7 @@
 
 Name:           python-requests
 Version:        2.6.0
-Release:        5%{?dist}
+Release:        7%{?dist}
 Summary:        HTTP library, written in Python, for human beings
 
 License:        ASL 2.0
@@ -19,14 +22,34 @@ Patch0:         python-requests-system-cert-bundle.patch
 # Remove an unnecessary reference to a bundled compat lib in urllib3
 Patch1:         python-requests-remove-nested-bundling-dep.patch
 
+# Modify tests to run in pytest so that we can run backported parametrized
+# tests (Patch4: fix-default-port-handling.patch).
+# We cannot launch the tests during build as they require internet, but QE
+# launches them later.
+# Minimal version of this upstream change:
+#   https://github.com/psf/requests/commit/6c2942b19865106a3ac65b3bfc1fc93aae2d346c
+Patch2:         modify-tests-to-run-in-pytest.patch
+
 # Fix for CVE-2018-18074
 # Resolved upstream: https://github.com/requests/requests/pull/4718
-Patch2:         fix-CVE-2018-18074.patch
+Patch3:         fix-CVE-2018-18074.patch
+
+# Fix handling of default ports in auth stripping
+# Resolved upstream: https://github.com/psf/requests/pull/4851
+Patch4:         fix-default-port-handling.patch
+
+# Fix a leaking test that was making another test (test_auth_is_stripped_on_redirect_off_host) fail
+# Resolved upstream: https://github.com/psf/requests/commit/9b63f9cd37d19f2d4bbce42caec112ad0606d8dd
+Patch5:         fix-leaking-test.patch
 
 BuildArch:      noarch
 BuildRequires:  python2-devel
 BuildRequires:  python-chardet >= 2.2.1-1
 BuildRequires:  python-urllib3 >= 1.10.2-1
+
+%if %{with online_tests}
+BuildRequires:  pytest
+%endif
 
 Requires:       ca-certificates
 Requires:       python-chardet >= 2.2.1-1
@@ -52,6 +75,9 @@ Summary: HTTP library, written in Python, for human beings
 BuildRequires:  python3-devel
 BuildRequires:  python3-chardet
 BuildRequires:  python3-urllib3
+%if %{with online_tests}
+BuildRequires:  python3-pytest
+%endif
 Requires:       python3-chardet
 Requires:       python3-urllib3
 
@@ -68,6 +94,9 @@ designed to make HTTP requests easy for developers.
 %patch0 -p1
 %patch1 -p1
 %patch2 -p1
+%patch3 -p1
+%patch4 -p1
+%patch5 -p1
 
 # Unbundle the certificate bundle from mozilla.
 rm -rf requests/cacert.pem
@@ -105,15 +134,17 @@ popd
 
 %py2_install
 
-## The tests succeed if run locally, but fail in koji.
-## They require an active network connection to query httpbin.org
-#%%check
-#%%{__python} test_requests.py
-#%%if 0%%{?_with_python3}
-#pushd %%{py3dir}
-#%%{__python3} test_requests.py
-#popd
-#%%endif
+%if %{with online_tests}
+# The tests succeed if run locally, but fail in koji.
+# They require an active network connection to query httpbin.org
+%check
+%{__python} -m pytest test_requests.py
+%if 0%{?_with_python3}
+pushd %{py3dir}
+%{__python3} -m pytest test_requests.py
+popd
+%endif
+%endif #with online_tests
 
 %files
 %defattr(-,root,root,-)
@@ -129,6 +160,15 @@ popd
 %endif
 
 %changelog
+* Thu Oct 03 2019 Tomas Orsava <torsava@redhat.com> - 2.6.0-7
+- Modify tests to run in pytest
+- Add a bcond online_tests to enable the tests
+Related: rhbz#1754830
+
+* Tue Aug 27 2019 Charalampos Stratakis <cstratak@redhat.com> - 2.6.0-6
+- Fix handling of default ports in auth stripping
+Resolves: rhbz#1754830
+
 * Mon Nov 26 2018 Charalampos Stratakis <cstratak@redhat.com> - 2.6.0-5
 - Fix CVE-2018-18074
 Resolves: rhbz#1647368
