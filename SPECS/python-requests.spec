@@ -3,7 +3,7 @@
 
 Name:           python-requests
 Version:        2.20.0
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        HTTP library, written in Python, for human beings
 
 License:        ASL 2.0
@@ -30,6 +30,12 @@ Patch4:         Don-t-inject-pyopenssl-into-urllib3.patch
 #   httpbin has too many dependencies to be shipped in RHEL just for
 #   build-time package tests
 Patch5:         Skip-all-tests-needing-httpbin.patch
+
+# Properly handle default ports when stripping the authorization header.
+# This fixes a regression introduced with fixing CVE-2018-18074.
+# Fixed upstream: https://github.com/psf/requests/pull/4851
+# Resolves: https://bugzilla.redhat.com/show_bug.cgi?id=1762422
+Patch6:         properly-handle-default-ports-in-auth-stripping.patch
 
 BuildArch:      noarch
 
@@ -142,6 +148,10 @@ PYTHONPATH=%{buildroot}%{python3_sitelib} %{__python3} -m pytest -v
 
 
 %changelog
+* Fri Nov 1 2019 Charalampos Stratakis <cstratak@redhat.com> - 2.20.0-3
+- Properly handle default ports when stripping the authorization header
+Resolves: rhbz#1762422
+
 * Thu Apr 25 2019 Tomas Orsava <torsava@redhat.com> - 2.20.0-2
 - Bumping due to problems with modular RPM upgrade path
 - Resolves: rhbz#1695587
