@@ -9,7 +9,7 @@
 
 Name:           python-requests
 Version:        2.6.0
-Release:        8%{?dist}
+Release:        9%{?dist}
 Summary:        HTTP library, written in Python, for human beings
 
 License:        ASL 2.0
@@ -53,6 +53,16 @@ Patch5:         fix-leaking-test.patch
 # Partial backport from https://github.com/psf/requests/pull/4067
 # Resolves: https://bugzilla.redhat.com/show_bug.cgi?id=1776294
 Patch6: import-urllib3-and-chardet-from-the-global-namespace.patch
+
+# While the requests.packages aliasing has been removed since
+# it caused various issues while it's also an undocumented API,
+# much code in the wild still relies on it. This fix ensures
+# that while the naming scheme is there for backwards compatibility,
+# the submodules contained in the requests.packages namespace
+# are properly aliased to the system installed modules.
+# Inspired by https://github.com/psf/requests/blob/v2.18.0/requests/packages.py
+# Resolves: rhbz#1785607, rhbz#1785666, rhbz#1785696, rhbz#1787679
+Patch7: fix-requests.packages-aliasing.patch
 
 BuildArch:      noarch
 BuildRequires:  python2-devel
@@ -110,6 +120,7 @@ designed to make HTTP requests easy for developers.
 %patch4 -p1
 %patch5 -p1
 %patch6 -p1
+%patch7 -p1
 
 # Unbundle the certificate bundle from mozilla.
 rm -rf requests/cacert.pem
@@ -173,6 +184,10 @@ popd
 %endif
 
 %changelog
+* Wed Feb 19 2020 Charalampos Stratakis <cstratak@redhat.com> - 2.6.0-9
+- Bring back the requests.packages aliasing of its submodules
+Resolves: rhbz#1811050, rhbz#1811057, rhbz#1811107, rhbz#1811113
+
 * Thu Oct 24 2019 Charalampos Stratakis <cstratak@redhat.com> - 2.6.0-8
 - Import urllib3 and chardet from the global namespace
 Resolves: rhbz#1776294
