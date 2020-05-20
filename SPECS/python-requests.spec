@@ -1,3 +1,6 @@
+# Tests need an internet connection, so they are disabled by default
+%bcond_with online_tests
+
 %if 0%{?fedora}
 %global _with_python3 1
 %else
@@ -6,7 +9,7 @@
 
 Name:           python-requests
 Version:        2.6.0
-Release:        6%{?dist}
+Release:        10%{?dist}
 Summary:        HTTP library, written in Python, for human beings
 
 License:        ASL 2.0
@@ -19,18 +22,56 @@ Patch0:         python-requests-system-cert-bundle.patch
 # Remove an unnecessary reference to a bundled compat lib in urllib3
 Patch1:         python-requests-remove-nested-bundling-dep.patch
 
+# Modify tests to run in pytest so that we can run backported parametrized
+# tests (Patch4: fix-default-port-handling.patch).
+# We cannot launch the tests during build as they require internet, but QE
+# launches them later.
+# Minimal version of this upstream change:
+#   https://github.com/psf/requests/commit/6c2942b19865106a3ac65b3bfc1fc93aae2d346c
+Patch2:         modify-tests-to-run-in-pytest.patch
+
 # Fix for CVE-2018-18074
 # Resolved upstream: https://github.com/requests/requests/pull/4718
-Patch2:         fix-CVE-2018-18074.patch
+Patch3:         fix-CVE-2018-18074.patch
 
 # Fix handling of default ports in auth stripping
 # Resolved upstream: https://github.com/psf/requests/pull/4851
-Patch3: fix-default-port-handling.patch
+Patch4:         fix-default-port-handling.patch
+
+# Fix a leaking test that was making another test (test_auth_is_stripped_on_redirect_off_host) fail
+# Resolved upstream: https://github.com/psf/requests/commit/9b63f9cd37d19f2d4bbce42caec112ad0606d8dd
+Patch5:         fix-leaking-test.patch
+
+# The upstream requests library bundles urllib3 and chardet, and then
+# manipulates the module namespace in order to alias the packages to
+# the system ones if a distribution unbundles them. This however can lead
+# to side effects, such as creating different instances of the modules
+# in memory where changes can happen to a module but not reflected to another,
+# leading to undefined behavior.
+# This patch changes all the import statements for urllib3 and chardet to import
+# from the global namespace, thus avoiding the instance duplication.
+# Partial backport from https://github.com/psf/requests/pull/4067
+# Resolves: https://bugzilla.redhat.com/show_bug.cgi?id=1750839
+Patch6: import-urllib3-and-chardet-from-the-global-namespace.patch
+
+# While the requests.packages aliasing has been removed since
+# it caused various issues while it's also an undocumented API,
+# much code in the wild still relies on it. This fix ensures
+# that while the naming scheme is there for backwards compatibility,
+# the submodules contained in the requests.packages namespace
+# are properly aliased to the system installed modules.
+# Inspired by https://github.com/psf/requests/blob/v2.18.0/requests/packages.py
+# Resolves: rhbz#1785607, rhbz#1785666, rhbz#1785696, rhbz#1787679
+Patch7: fix-requests.packages-aliasing.patch
 
 BuildArch:      noarch
 BuildRequires:  python2-devel
 BuildRequires:  python-chardet >= 2.2.1-1
 BuildRequires:  python-urllib3 >= 1.10.2-1
+
+%if %{with online_tests}
+BuildRequires:  pytest
+%endif
 
 Requires:       ca-certificates
 Requires:       python-chardet >= 2.2.1-1
@@ -56,6 +97,9 @@ Summary: HTTP library, written in Python, for human beings
 BuildRequires:  python3-devel
 BuildRequires:  python3-chardet
 BuildRequires:  python3-urllib3
+%if %{with online_tests}
+BuildRequires:  python3-pytest
+%endif
 Requires:       python3-chardet
 Requires:       python3-urllib3
 
@@ -73,6 +117,10 @@ designed to make HTTP requests easy for developers.
 %patch1 -p1
 %patch2 -p1
 %patch3 -p1
+%patch4 -p1
+%patch5 -p1
+%patch6 -p1
+%patch7 -p1
 
 # Unbundle the certificate bundle from mozilla.
 rm -rf requests/cacert.pem
@@ -110,15 +158,17 @@ popd
 
 %py2_install
 
-## The tests succeed if run locally, but fail in koji.
-## They require an active network connection to query httpbin.org
-#%%check
-#%%{__python} test_requests.py
-#%%if 0%%{?_with_python3}
-#pushd %%{py3dir}
-#%%{__python3} test_requests.py
-#popd
-#%%endif
+%if %{with online_tests}
+# The tests succeed if run locally, but fail in koji.
+# They require an active network connection to query httpbin.org
+%check
+%{__python} -m pytest test_requests.py
+%if 0%{?_with_python3}
+pushd %{py3dir}
+%{__python3} -m pytest test_requests.py
+popd
+%endif
+%endif #with online_tests
 
 %files
 %defattr(-,root,root,-)
@@ -134,6 +184,23 @@ popd
 %endif
 
 %changelog
+* Tue Mar 10 2020 Charalampos Stratakis <cstratak@redhat.com> - 2.6.0-10
+- Fix test_urllib3_retries by having it import urllib3 from the global namespace
+Resolves: rhbz#1771567
+
+* Wed Feb 19 2020 Charalampos Stratakis <cstratak@redhat.com> - 2.6.0-9
+- Bring back the requests.packages aliasing of its submodules
+Resolves: rhbz#1785607, rhbz#1785666, rhbz#1785696, rhbz#1787679
+
+* Thu Oct 24 2019 Charalampos Stratakis <cstratak@redhat.com> - 2.6.0-8
+- Import urllib3 and chardet from the global namespace
+Resolves: rhbz#1750839
+
+* Thu Oct 03 2019 Tomas Orsava <torsava@redhat.com> - 2.6.0-7
+- Modify tests to run in pytest
+- Add a bcond online_tests to enable the tests
+Related: rhbz#1745417
+
 * Tue Aug 27 2019 Charalampos Stratakis <cstratak@redhat.com> - 2.6.0-6
 - Fix handling of default ports in auth stripping
 Resolves: rhbz#1745417
