@@ -108,3 +108,16 @@ index 9a51f33..22bd226 100644
  from .structures import CaseInsensitiveDict
  
  from .adapters import HTTPAdapter
+diff --git a/test_requests.py b/test_requests.py
+index cf7c722..690b3ed 100755
+--- a/test_requests.py
++++ b/test_requests.py
+@@ -1655,7 +1655,7 @@ def test_prepare_unicode_url():
+ 
+ 
+ def test_urllib3_retries():
+-    from requests.packages.urllib3.util import Retry
++    from urllib3.util import Retry
+     s = requests.Session()
+     s.mount('http://', HTTPAdapter(max_retries=Retry(
+         total=2, status_forcelist=[500]

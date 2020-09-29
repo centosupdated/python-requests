@@ -9,7 +9,7 @@
 
 Name:           python-requests
 Version:        2.6.0
-Release:        9%{?dist}
+Release:        10%{?dist}
 Summary:        HTTP library, written in Python, for human beings
 
 License:        ASL 2.0
@@ -184,9 +184,13 @@ popd
 %endif
 
 %changelog
+* Tue Mar 10 2020 Charalampos Stratakis <cstratak@redhat.com> - 2.6.0-10
+- Fix test_urllib3_retries by having it import urllib3 from the global namespace
+Resolves: rhbz#1771567
+
 * Wed Feb 19 2020 Charalampos Stratakis <cstratak@redhat.com> - 2.6.0-9
 - Bring back the requests.packages aliasing of its submodules
-Resolves: rhbz#1811051, rhbz#1811058, rhbz#1811108, rhbz#1811114
+Resolves: rhbz#1785607, rhbz#1785666, rhbz#1785696, rhbz#1787679
 
 * Thu Oct 24 2019 Charalampos Stratakis <cstratak@redhat.com> - 2.6.0-8
 - Import urllib3 and chardet from the global namespace
